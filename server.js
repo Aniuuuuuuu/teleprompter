@@ -11,6 +11,7 @@ const PORT = 3000
 const DIST_DIR = path.join(__dirname, 'dist')
 
 const rooms = new Map()
+const ACTIONS_ALLOWED = ['play', 'pause', 'stop']
 
 function getLocalIP() {
   const interfaces = Object.values(os.networkInterfaces()).flat()
@@ -31,6 +32,14 @@ function getOrCreateRoom(code) {
     rooms.set(code, room)
   }
   return room
+}
+
+// 第一台在线的从显端作为“领读端”：它自己匀速滚动，主控端预览跟随它的位置
+function getLeader(room) {
+  for (const client of room.clients) {
+    if (client !== room.master && client.readyState === 1) return client
+  }
+  return null
 }
 
 function roomBroadcast(room, msg, exclude) {
@@ -143,6 +152,25 @@ wss.on('connection', (ws, req) => {
         case 'play':
           if (ws === room.master) {
             roomBroadcast(room, { type: 'play', isPlaying: msg.isPlaying }, ws)
+          }
+          break
+
+        case 'scroll':
+          if (ws === room.master) {
+            roomBroadcast(room, { type: 'scroll', progress: msg.progress }, ws)
+          }
+          break
+
+        case 'report':
+          if (ws !== room.master && ws === getLeader(room)) {
+            sendTo(room.master, { type: 'report', progress: msg.progress })
+          }
+          break
+
+        case 'control':
+          // 从显端的播放/暂停/停止按钮 → 转发给主控端执行
+          if (ws !== room.master && ACTIONS_ALLOWED.includes(msg.action)) {
+            sendTo(room.master, { type: 'control', action: msg.action })
           }
           break
 

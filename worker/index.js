@@ -53,6 +53,33 @@ export class SyncRoom {
         case 'play':
           if (sender.role === 'master') this.broadcast({ type: 'play', isPlaying: data.isPlaying }, ws)
           break
+        case 'scroll':
+          if (sender.role === 'master') this.broadcast({ type: 'scroll', progress: data.progress }, ws)
+          break
+        case 'report': {
+          // 只转发第一台从显端（领读端）的位置给主控端
+          let leader = null
+          for (const [, s] of this.sessions) {
+            if (s.role !== 'master') { leader = s; break }
+          }
+          if (leader === sender) {
+            for (const [, s] of this.sessions) {
+              if (s.role === 'master') {
+                try { s.client.send(JSON.stringify({ type: 'report', progress: data.progress })) } catch (e) {}
+              }
+            }
+          }
+          break
+        }
+        case 'control':
+          if (sender.role !== 'master' && ['play', 'pause', 'stop'].includes(data.action)) {
+            for (const [, s] of this.sessions) {
+              if (s.role === 'master') {
+                try { s.client.send(JSON.stringify({ type: 'control', action: data.action })) } catch (e) {}
+              }
+            }
+          }
+          break
         case 'requestState':
           for (const [, s] of this.sessions) {
             if (s.role === 'master') {

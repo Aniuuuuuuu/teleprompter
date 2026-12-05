@@ -29,6 +29,9 @@ export function useWebSocket() {
   const _callbacks = {
     sync: null,
     play: null,
+    scroll: null,
+    control: null,
+    report: null,
     roleChange: null,
     masterDisconnected: null,
     syncRequest: null
@@ -93,6 +96,15 @@ export function useWebSocket() {
           case 'play':
             _callbacks.play?.(msg.isPlaying)
             break
+          case 'scroll':
+            _callbacks.scroll?.(msg.progress)
+            break
+          case 'control':
+            _callbacks.control?.(msg.action)
+            break
+          case 'report':
+            _callbacks.report?.(msg.progress)
+            break
           case 'masterDisconnected':
             _callbacks.masterDisconnected?.()
             break
@@ -139,6 +151,18 @@ export function useWebSocket() {
 
   function sendPlay(isPlaying) {
     send({ type: 'play', isPlaying })
+  }
+
+  function sendScroll(progress) {
+    send({ type: 'scroll', progress })
+  }
+
+  function sendReport(progress) {
+    send({ type: 'report', progress })
+  }
+
+  function sendControl(action) {
+    send({ type: 'control', action })
   }
 
   function claimMaster() {
@@ -188,11 +212,17 @@ export function useWebSocket() {
     slaveUrl,
     sendSync,
     sendPlay,
+    sendScroll,
+    sendControl,
+    sendReport,
     claimMaster,
     requestState,
     joinRoom,
     onSync: (fn) => { _callbacks.sync = fn },
     onPlay: (fn) => { _callbacks.play = fn },
+    onScroll: (fn) => { _callbacks.scroll = fn },
+    onControl: (fn) => { _callbacks.control = fn },
+    onReport: (fn) => { _callbacks.report = fn },
     onRoleChange: (fn) => { _callbacks.roleChange = fn },
     onDisconnected: (fn) => { _callbacks.masterDisconnected = fn },
     onSyncRequest: (fn) => { _callbacks.syncRequest = fn }
